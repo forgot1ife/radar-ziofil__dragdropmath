@@ -189,6 +189,22 @@ describe("rules do what they say", () => {
     ["(x^2·y)^3", "pull-out-of-power", "y", ["x^(2*3)*y^3"]],
     ["√x·√x", "merge-powers", "√(x)", ["x"], 1], // a root times itself: what's inside
     ["√x·x^(1/2)", "merge-powers", "√(x)", ["x^(1/2 + 1/2)"]], // otherwise exponents add (fractions in exponents)
+    // An nth root gives what's inside only with n copies under it: ∛3·∛3 is ∛9, not 3 (Show HN report).
+    ["root_3(3)·root_3(3)", "merge-powers", "root_3(3)", [], 1],
+    ["root_3(3)·root_3(3)", "join-powers", "root_3(3)", ["root_3(3*3)"], 1], // joined under one root instead
+    ["root_3(3)·root_3(3)", "join-powers", "root_3(3)", ["root_3(3*3)"]], // either way
+    ["root_3(3)·root_3(3·3)", "merge-powers", "root_3(3)", ["3"]], // the third copy: what's inside
+    ["root_3(3·3)·root_3(3)", "merge-powers", "root_3(3)", ["3"]],
+    ["root_3(3)·root_3(3·3)", "merge-powers", "root_3(3*3)", ["3"]],
+    ["root_3(3)·root_3(3·3)", "join-powers", "root_3(3)", []], // not ∛(3·3·3): that's 3
+    ["√3·√3", "join-powers", "√(3)", [], 1], // two copies make a square root's inside (merge-powers)
+    ["√(3·3)·√(3·3)", "merge-powers", "√(3*3)", ["3*3"]], // copies of the whole inside
+    ["root_4(2·2)·root_4(2·2)", "merge-powers", "root_4(2*2)", ["2"]], // four 2s under a fourth root
+    ["root_4(5)·root_4(5)·root_4(5)", "merge-powers", "root_4(5)", [], 1],
+    ["root_4(x·x)·root_4(x·x)", "merge-powers", "root_4(x*x)", []], // ⁴√(x⁴) is |x|: x might be negative…
+    ["root_4(x·x)·root_4(x·x) (letters > 0)", "merge-powers", "root_4(x*x)", ["x"]], // …unless it's positive
+    ["root_3(x)·root_3(x·x) (letters > 0)", "merge-powers", "root_3(x)", ["x"]],
+    ["√2·root_3(2)", "merge-powers", "√(2)", ["2^(1/2 + 1/3)"]], // roots of different orders: exponents add
     ["√(x^2) (letters > 0)", "power-of-power", "1/2", ["x^(2*(1/2))"]],
     ["√(x^2)", "power-of-power", "1/2", []], // √(x²) is |x|, not x
     ["((-3)^2)^(1/2)", "power-of-power", "1/2", []],
@@ -514,6 +530,42 @@ describe("√9 step by step", () => {
     expect(printState(s)).toBe("√(3)*√(3)");
     s = step(s, "merge-powers", "√(3)", 1);
     expect(printState(s)).toBe("3");
+  });
+
+  it("∛27 → ∛(3·3·3) → ∛3·∛3·∛3 → ∛(3·3)·∛3 → 3 (it takes three cube roots to give what's inside)", () => {
+    let s = parseState("root_3(27)");
+    s = step(s, "split-square", "27");
+    expect(printState(s)).toBe("root_3(3*3*3)");
+    // (Counting the 3s as they're written: each root's ⅓ has one too.)
+    s = step(s, "pull-out-of-power", "3");
+    s = step(s, "pull-out-of-power", "3", 2);
+    expect(printState(s)).toBe("root_3(3)*root_3(3)*root_3(3)");
+    expect(RULES["merge-powers"].apply(s, find(s, "root_3(3)", 1))).toEqual([]);
+    s = step(s, "join-powers", "root_3(3)", 1);
+    expect(printState(s)).toBe("root_3(3*3)*root_3(3)");
+    s = step(s, "merge-powers", "root_3(3)");
+    expect(printState(s)).toBe("3");
+  });
+
+  it("∛(27x) → 3∛x, not 3·∛3·∛x (Show HN report)", () => {
+    let s: MathState = { ...parseState("root_3(27x)"), letters: "positive" };
+    s = step(s, "split-square", "27");
+    expect(printState(s)).toBe("root_3(3*3*3*x)");
+    s = step(s, "pull-out-of-power", "3");
+    s = step(s, "pull-out-of-power", "3", 2);
+    s = step(s, "pull-out-of-power", "3", 4);
+    expect(printState(s)).toBe("root_3(3)*root_3(3)*root_3(3)*root_3(x)");
+    s = step(s, "join-powers", "root_3(3)");
+    expect(printState(s)).toBe("root_3(3*3)*root_3(3)*root_3(x)");
+    s = step(s, "merge-powers", "root_3(3)");
+    expect(printState(s)).toBe("3*root_3(x)");
+  });
+
+  it("∛3·∛3 → ∛(3·3) → ∛9", () => {
+    let s = parseState("root_3(3)·root_3(3)");
+    s = step(s, "join-powers", "root_3(3)", 1);
+    s = step(s, "multiply-numbers", "3", 1);
+    expect(printState(s)).toBe("root_3(9)");
   });
 
   it("written as powers, the exponents add: 3^(1/2)·3^(1/2) → 3^(1/2 + 1/2) → 3^((1 + 1)/2) → 3^(2/2) → 3^1 → 3", () => {

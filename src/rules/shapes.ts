@@ -4,7 +4,9 @@
 import type { Expr, Frac } from "../expr/types";
 import { num, pow, prod } from "../expr/build";
 import { nodeAt, parentLoc, type Loc } from "../expr/tree";
+import { key, rootIndex } from "../expr/key";
 import { without, type DragCtx } from "./types";
+import { canBeNegative, type Assume } from "./signs";
 import type { MathState } from "../expr/types";
 
 /**
@@ -33,6 +35,34 @@ export function asPower(e: Expr): { base: Expr; exp: Expr } {
 export function raise(f: Expr, e: Expr, radical = false): Expr {
   if (f.kind === "pow") return pow(f.base, prod([f.exp, e]), f.id);
   return radical ? ({ ...pow(f, e), radical: true } as Expr) : pow(f, e);
+}
+
+/**
+ * Two roots of one order n multiplied, `left`·`right` as they stand: what's
+ * inside, when between them they hold n equal copies of it, which is what an
+ * nth root is: √3·√3 → 3, ∛3·∛(3·3) → 3, ⁴√(2·2)·⁴√(2·2) → 2. Null when they
+ * hold fewer (∛3·∛3 is ∛(3·3), that is ∛9: it takes three ∛3 to make 3), or
+ * aren't roots of one order. The copy is taken from the `target` side where
+ * it can be, so what's inside the root left in place stays.
+ */
+export function rootsCancel(left: Expr, right: Expr, target: "left" | "right", a: Assume): Expr | null {
+  const n = rootIndex(left);
+  if (n === null || rootIndex(right) !== n || left.kind !== "pow" || right.kind !== "pow") return null;
+  const insides = [left.base, right.base];
+  const factors = (e: Expr) => (e.kind === "prod" ? e.factors : [e]);
+  const all = insides.flatMap(factors);
+  const size = all.length / n;
+  if (!Number.isInteger(size)) return null;
+  const groups = Array.from({ length: n }, (_, i) => all.slice(i * size, (i + 1) * size));
+  const like = (g: readonly Expr[]) => g.map((f) => key(f)).sort().join(" ");
+  if (groups.some((g) => like(g) !== like(groups[0]))) return null;
+  const group = target === "left" ? groups[0] : groups[n - 1];
+  const whole = insides.find((e) => factors(e).length === group.length && factors(e).every((f, i) => f === group[i]));
+  const inside = whole ?? (group.length === 1 ? group[0] : prod(group));
+  // An even root is never negative: √(x·x) is |x|, not x. Copies of a whole
+  // inside are safe (x isn't negative where √x is); others mustn't be.
+  if (n % 2 === 0 && !insides.some((e) => like(factors(e)) === like(group)) && canBeNegative(inside, a)) return null;
+  return inside;
 }
 
 /**

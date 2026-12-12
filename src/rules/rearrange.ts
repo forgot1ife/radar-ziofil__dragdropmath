@@ -1,10 +1,11 @@
 import type { Expr } from "../expr/types";
 import { cloneFresh, neg, num, pow, prod, sum } from "../expr/build";
-import { key } from "../expr/key";
+import { key, rootIndex } from "../expr/key";
 import { allNodes, nodeAt, withChildren } from "../expr/tree";
 import { roleOf, viewTerm } from "./view";
 import { buildTerm, restKey, splitCoef } from "./monomial";
-import { asPower } from "./shapes";
+import { asPower, rootsCancel } from "./shapes";
+import { assumeOf } from "./signs";
 import { adopt, dragCtx, mergeInto, moveItem, replaceIn, siblings, without, type Candidate, type Rule } from "./types";
 
 /** a + b → b + a, a·b → b·a (drag a term or factor to a new slot). */
@@ -146,21 +147,28 @@ export const mergePowers: Rule = {
       if (j === c.index || f.kind === "num") return [];
       // Two equal brackets multiply out (distribute), as any bracket onto a bracket does.
       if (f.kind === "sum" && c.node.kind === "sum") return [];
-      const theirs = asPower(f);
-      if (key(theirs.base) !== key(mine.base)) return [];
-      // A square root times itself gives back what's inside: √2·√2 → 2. That's
-      // what a square root is (like x·x → x² below), not arithmetic to show.
-      if (f.kind === "pow" && f.radical && c.node.kind === "pow" && c.node.radical && key(f) === key(c.node)) {
+      // Roots of one order: n copies of one thing under them give it back,
+      // √2·√2 → 2 and ∛2·∛(2·2) → 2. That's what an nth root is (like x·x →
+      // x² below), not arithmetic to show. Fewer copies are joined under one
+      // root instead (join-powers: ∛2·∛2 → ∛(2·2), not 2).
+      const n = rootIndex(f);
+      if (n !== null && rootIndex(c.node) === n) {
+        const [left, right] = j < c.index ? [f, c.node] : [c.node, f];
+        const inside = rootsCancel(left, right, j < c.index ? "left" : "right", assumeOf(state));
+        if (!inside) return [];
+        const inTarget = allNodes(f).some((x) => x.id === inside.id);
         return [
           {
             rule: "merge-powers",
-            state: mergeInto(state, c.parentLoc!, c.parent!, c.index, j, theirs.base),
+            state: mergeInto(state, c.parentLoc!, c.parent!, c.index, j, inside),
             targetId: f.id,
-            // What's inside stays where it is while its √ fades away.
-            stays: theirs.base.id,
+            // What's inside stays where it is while its root fades away.
+            ...(inTarget ? { stays: inside.id } : {}),
           },
         ];
       }
+      const theirs = asPower(f);
+      if (key(theirs.base) !== key(mine.base)) return [];
       // Show the operation, not the answer: x³·x² → x^(3+2), and the learner
       // combines 3 + 2 themselves — keeping the factors' left-to-right order.
       // The exception is x·x → x², which is just what "squared" means.

@@ -3,7 +3,7 @@ import { cloneFresh, frac, log, neg, negate, num, pow, prod, relOf, sum, withFli
 import { key, rootOrder } from "../expr/key";
 import { evaluate, isConstant } from "../expr/eval";
 import { dragCtx, isEquation, mergeInto, partner, replaceIn, setSides, without, type Candidate, type DragCtx, type Rule } from "./types";
-import { asPower, dropFactor, fractionPart, raise as raiseTo } from "./shapes";
+import { asPower, dropFactor, fractionPart, raise as raiseTo, rootsCancel } from "./shapes";
 import { factorsOf, roleOf, viewTerm } from "./view";
 import { assumeOf, canBeNegative, isPositive, splitsOver } from "./signs";
 import { allNodes, nodeAt } from "../expr/tree";
@@ -161,7 +161,9 @@ export const evaluatePower: Rule = {
 /**
  * √2·√3 → √(2·3), x³·y³ → (x·y)³ (drop a power onto another with the same
  * exponent: the bases share it; the way back of splitting a power). For roots
- * and other exponents that aren't whole, only as splitsOver allows.
+ * and other exponents that aren't whole, only as splitsOver allows. Roots of
+ * one base join too, ∛2·∛2 → ∛(2·2), unless that makes n copies under an nth
+ * root: those give what's inside (merge-powers: √2·√2 → 2, ∛2·∛(2·2) → 2).
  */
 export const joinPowers: Rule = {
   id: "join-powers",
@@ -174,7 +176,11 @@ export const joinPowers: Rule = {
     if (c?.parent?.kind !== "prod" || me?.kind !== "pow") return [];
     const factors = c.parent.factors;
     return factors.flatMap((f, j): Candidate[] => {
-      if (j === c.index || f.kind !== "pow" || !!f.radical !== !!me.radical || key(f.exp) !== key(me.exp) || key(f.base) === key(me.base)) return [];
+      if (j === c.index || f.kind !== "pow" || !!f.radical !== !!me.radical || key(f.exp) !== key(me.exp)) return [];
+      // One base: powers add their exponents instead (merge-powers), but roots join.
+      if (key(f.base) === key(me.base) && !me.radical) return [];
+      const cancels = j < c.index ? rootsCancel(f, me, "left", assumeOf(state)) : rootsCancel(me, f, "right", assumeOf(state));
+      if (me.radical && cancels) return [];
       if (!whole(me.exp) && !splitsOver([me.base, f.base], assumeOf(state))) return [];
       // Left to right as they stood; the joined power takes the target's place and identity.
       const bases = j < c.index ? [f.base, me.base] : [me.base, f.base];
