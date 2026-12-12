@@ -72,6 +72,26 @@ describe("pulling a factor out of a log", () => {
   });
 });
 
+describe("pulling a term out of an exponent", () => {
+  // Show HN report: only the first term could be pulled out in front. Any term comes out past either edge of
+  // the power: carried out to the left, its power stands in front; to the right, behind.
+  it.each([
+    ["2^(x + 3)", "x", -1, "2^x*2^3"],
+    ["2^(x + 3)", "x", 1, "2^3*2^x"],
+    ["2^(x + 3)", "3", -1, "2^3*2^x"],
+    ["2^(x + 3)", "3", 1, "2^x*2^3"],
+    ["2^(x + y + 3)", "y", -1, "2^y*2^(x + 3)"],
+    ["2^(x + y + 3)", "y", 1, "2^(x + 3)*2^y"],
+    ["2^(x - 3) = 16", "-3", -1, "2^(-3)*2^x = 16"],
+  ] as const)("%s: the %s carried out sideways (%i)", (src, what, dir, split) => {
+    const h = harness(src, rulesOf("powers"));
+    const grip = h.grab(what, ANCHOR);
+    const frames = grip.path(grip.start.add(Vec2(dir * 160, 0)));
+    for (const f of frames) expect(f.preview).toBeDefined(); // every picture on the way draws
+    expect(frames[frames.length - 1].drops).toBe(split);
+  });
+});
+
 describe("combining two logs", () => {
   it.each([
     ["ln(2) + ln(x)", "ln(x)", "ln(2*x)"],

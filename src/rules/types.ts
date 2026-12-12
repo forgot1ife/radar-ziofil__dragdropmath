@@ -122,7 +122,8 @@ export type Rule = {
  *   Swapping factors in a product is cosmetic: on its own it doesn't make a
  *   piece worth grabbing.
  * - `landing` (default): carry it to where the piece itself will sit afterwards.
- * - `pull-out`: pull it out past the edge of its container (ln( ), √( ), a fraction's top).
+ * - `pull-out`: pull it out past the edge of its container (ln( ), √( ), a fraction's top,
+ *   an exponent): the left edge where the move puts it in front of what's left, else the right.
  * - `out-in-front`: carry it out past the left end of its expression (factoring out).
  * - `far-end`: carry it past the far end of the other side (swapping the sides:
  *   just over the = is where a term alone on its side lands when it crosses as a term).

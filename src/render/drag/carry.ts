@@ -125,18 +125,32 @@ export function overOtherSide(env: DragEnv, draggedId: string, result: MathState
 
 /**
  * Pulling something out of its container, past the container's edge: a
- * factor out of ln( … ) or √( … ), or a term out of a fraction's top. The
- * first one goes out to the left, the others to the right.
+ * factor out of ln( … ) or √( … ), a term out of a fraction's top or out of
+ * an exponent. Out past the left edge where the move puts it in front of
+ * what's left, past the right edge where it puts it behind.
  */
 export function pullOut(env: DragEnv, draggedId: string, result: MathState): DragSpec<MathState> {
   return aimAt(env, result, AIMS["pull-out"](env.rc, draggedId, result));
 }
 
-export function pullOutAim(rc: RenderCtx, draggedId: string): Vec2 {
+export function pullOutAim(rc: RenderCtx, draggedId: string, result: MathState): Vec2 {
   const c = dragCtx(rc.state, draggedId)!;
   const containerId = dragCtx(rc.state, c.parent!.id)!.parent!.id;
   const b = canvasBox(rc, containerId);
-  return c.index === 0 ? b.symLeft.sub(Vec2(0.6 * b.h, 0)) : b.symRight.add(Vec2(0.6 * b.h, 0));
+  const left = inFront(result, draggedId, containerId) ?? c.index === 0;
+  return left ? b.symLeft.sub(Vec2(0.6 * b.h, 0)) : b.symRight.add(Vec2(0.6 * b.h, 0));
+}
+
+/**
+ * Whether the pulled piece stands in front of what's left of its container
+ * (which keeps the container's identity) after the move; null if the result
+ * doesn't say (what's left is no longer one piece).
+ */
+function inFront(result: MathState, draggedId: string, containerId: string): boolean | null {
+  const [a, b] = [locate(result, draggedId), locate(result, containerId)];
+  if (!a || !b || a.side !== b.side) return null;
+  const i = a.path.findIndex((step, k) => step !== b.path[k]);
+  return i < 0 || i >= b.path.length ? null : a.path[i] < b.path[i];
 }
 
 /**
@@ -171,7 +185,7 @@ type Aim = () => Vec2;
 export const AIMS: Record<"landing" | "pull-out" | "below" | "out-in-front" | "far-end", (rc: RenderCtx, draggedId: string, result: MathState) => Aim> = {
   // Where the piece itself sits afterwards.
   landing: (rc, id, result) => () => canvasBox(laidOut(result, rc.canvas!.W, rc.canvas!.H, rc.canvas!.pivot), id).centre,
-  "pull-out": (rc, id) => () => pullOutAim(rc, id),
+  "pull-out": (rc, id, result) => () => pullOutAim(rc, id, result),
   // Straight below it, wherever the result then draws it.
   below: (rc, id) => () => {
     const b = canvasBox(rc, id);

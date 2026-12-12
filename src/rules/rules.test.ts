@@ -140,8 +140,12 @@ describe("rules do what they say", () => {
     // 16 as a power of the base it's used with (2^(x − 3) = 16), and an exponent split (the way back of adding them).
     ["2^(x - 3) = 16", "power-of-base", "16", ["2^(x - 3) = 2^4"]],
     ["x^2 = 16", "power-of-base", "16", []], // no number base to go with
-    ["2^(x - 3) = 16", "split-exponent", "-3", ["2^x*2^(-3) = 16"]],
-    ["2^(x + 1)", "split-exponent", "x", ["2^x*2^1"]],
+    // Any term, out past either edge of the power: in front or behind (Show HN report: only the first term came out in front).
+    ["2^(x - 3) = 16", "split-exponent", "-3", ["2^x*2^(-3) = 16", "2^(-3)*2^x = 16"]],
+    ["2^(x + 1)", "split-exponent", "x", ["2^x*2^1", "2^1*2^x"]],
+    ["2^(x + 1)", "split-exponent", "1", ["2^x*2^1", "2^1*2^x"]],
+    ["2^(x + y + 3)", "split-exponent", "y", ["2^(x + 3)*2^y", "2^y*2^(x + 3)"]],
+    ["5·2^(x + 3)", "split-exponent", "3", ["5*2^x*2^3", "5*2^3*2^x"]],
     // A negative exponent with no bar to cross: it goes under one of its own, or works out to one over the power.
     ["2^(-6)", "flip-across-bar", "2^(-6)", ["1/2^6"]],
     ["3x^(-2)", "flip-across-bar", "x^(-2)", ["3/x^2"]],
@@ -259,8 +263,8 @@ describe("rules do what they say", () => {
     // 16 as a power of the base it's used with (2^(x − 3) = 16), and an exponent split (the way back of adding them).
     ["2^(x - 3) = 16", "power-of-base", "16", ["2^(x - 3) = 2^4"]],
     ["x^2 = 16", "power-of-base", "16", []], // no number base to go with
-    ["2^(x - 3) = 16", "split-exponent", "-3", ["2^x*2^(-3) = 16"]],
-    ["2^(x + 1)", "split-exponent", "x", ["2^x*2^1"]],
+    ["2^(x - 3) = 16", "split-exponent", "-3", ["2^x*2^(-3) = 16", "2^(-3)*2^x = 16"]],
+    ["2^(x + 1)", "split-exponent", "x", ["2^x*2^1", "2^1*2^x"]],
     // A negative exponent with no bar to cross: it goes under one of its own, or works out to one over the power.
     ["2^(-6)", "flip-across-bar", "2^(-6)", ["1/2^6"]],
     ["3x^(-2)", "flip-across-bar", "x^(-2)", ["3/x^2"]],

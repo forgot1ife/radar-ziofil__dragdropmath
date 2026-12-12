@@ -58,7 +58,7 @@ class GrowLog extends Modifier<MathState> {
     super(ctx, inner);
     const id = ctx.draggedId!;
     this.home = canvasBox(rc, id).centre;
-    this.aim = pullOutAim(rc, id);
+    this.aim = pullOutAim(rc, id, result);
     // The piece as it looks now (no brackets of its own yet), in every preview.
     this.bare = layerChildren(renderStateReadOnly(ctx, rc.state), id);
     // The new log around the piece in the result: its label is what we carry.

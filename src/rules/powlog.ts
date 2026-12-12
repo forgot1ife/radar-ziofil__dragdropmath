@@ -435,7 +435,9 @@ export const powerOfBase: Rule = {
 /**
  * 2^(x − 3) → 2^x·2^(−3) (pull a term out of an exponent: the power splits into
  * two powers of the same base; the way back of "same base: add exponents").
- * Only for a base that is positive, where it always holds.
+ * Any term, out past either edge: in front (2^(x + 3) → 2^3·2^x, the 3 pulled
+ * out to the left) or behind (2^x·2^3). Only for a base that is positive,
+ * where it always holds.
  */
 export const splitExponent: Rule = {
   id: "split-exponent",
@@ -453,7 +455,9 @@ export const splitExponent: Rule = {
     const kept = pow(P.base, rest.length === 1 ? rest[0] : sum(rest, c.parent.id), P.id);
     // The carried term takes a copy of the base out with it.
     const mine: Expr = { ...pow(cloneFresh(P.base), c.node), from: P.id };
-    return [{ rule: "split-exponent", state: replaceIn(state, E!.parentLoc!, prod(c.index === 0 ? [mine, kept] : [kept, mine])) }];
+    const pulled = (front: boolean): Candidate => ({ rule: "split-exponent", state: replaceIn(state, E!.parentLoc!, prod(front ? [mine, kept] : [kept, mine])) });
+    // Where it stood first: the first term out in front, the others behind.
+    return c.index === 0 ? [pulled(true), pulled(false)] : [pulled(false), pulled(true)];
   },
 };
 
