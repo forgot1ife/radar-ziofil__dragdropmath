@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-lab
 .DS_Store
 scripts/.out
 public/third-party-licenses.txt
